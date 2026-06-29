@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "bun run db:generate && prisma db push --accept-data-loss && next build",
+  "installCommand": "bun install",
+  "env": {
+    "DATABASE_URL": "file:/tmp/socialvibe.db"
+  }
+}

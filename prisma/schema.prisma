@@ -1,0 +1,165 @@
+// SocialVibe AI Studio — Prisma schema
+// Local-first persistence for projects, media, AI decisions, brand memory,
+// and the provider/plugin registry. Designed to migrate cleanly to PostgreSQL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Projects & Media
+// ---------------------------------------------------------------------------
+
+model Project {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  brandId     String?
+  brand       BrandMemory? @relation(fields: [brandId], references: [id])
+  status      String   @default("ACTIVE") // ACTIVE | ARCHIVED | DRAFT
+  platform    String   @default("REEL")   // REEL | SHORTS | TIKTOK | CUSTOM
+  thumbnailUrl String?
+  durationSec Int      @default(0)
+  metadata    String   @default("{}") // JSON string (SQLite has no native JSON)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  media       MediaAsset[]
+  decisions   AIDecision[]
+  exports     ExportJob[]
+  suggestions Suggestion[]
+
+  @@index([brandId])
+  @@index([status])
+}
+
+model MediaAsset {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type        String   // IMAGE | VIDEO | AUDIO
+  url         String   // served path or data url
+  originalName String
+  mimeType    String
+  sizeBytes   Int
+  width       Int?
+  height      Int?
+  durationSec Float?
+  // AI analysis cache (JSON string)
+  analysis    String   @default("{}")
+  analysisStatus String @default("PENDING") // PENDING | RUNNING | COMPLETE | FAILED
+  hash        String?
+  createdAt   DateTime @default(now())
+
+  @@index([projectId])
+}
+
+// ---------------------------------------------------------------------------
+// The auditable, reversible AI decision log.
+// Every AI action writes a record — this is what makes the app trustworthy.
+// ---------------------------------------------------------------------------
+
+model AIDecision {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  agentName   String   // "CreativeDirector" | "VideoEditor" | ...
+  action      String   // "analyze_media" | "generate_script" | ...
+  targetType  String   // "project" | "media" | "caption" | "background"
+  targetId    String?
+  rationale   String   // human-readable
+  params      String   @default("{}") // JSON — reproducible
+  result      String   @default("{}") // JSON — what was produced
+  providerId  String?  // which provider/plugin executed it (model-agnostic trail)
+  modelName   String?  // model used (for audit)
+  status      String   @default("APPLIED") // PROPOSED | APPLIED | REVERTED
+  createdAt   DateTime @default(now())
+
+  @@index([projectId])
+  @@index([agentName])
+}
+
+model Suggestion {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  agentName   String
+  kind        String   // "observation" | "improvement" | "warning"
+  text        String
+  actionLabel String?  // button label to apply
+  actionType  String?  // command to run if accepted
+  actionParams String  @default("{}") // JSON
+  status      String   @default("ACTIVE") // ACTIVE | DISMISSED | APPLIED
+  createdAt   DateTime @default(now())
+
+  @@index([projectId, status])
+}
+
+// ---------------------------------------------------------------------------
+// Brand Memory — continuous learning of the user's brand identity.
+// ---------------------------------------------------------------------------
+
+model BrandMemory {
+  id          String   @id @default(cuid())
+  name        String
+  isDefault   Boolean  @default(false)
+  colors      String   @default("[]") // JSON array of hex
+  fonts       String   @default("[]") // JSON array
+  toneOfVoice String?
+  ctaStyle    String?
+  captionStyle String  @default("{}") // JSON
+  thumbnailStyle String @default("{}") // JSON
+  transitionPrefs String @default("{}") // JSON
+  logoUrl     String?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  projects    Project[]
+
+  @@index([isDefault])
+}
+
+// ---------------------------------------------------------------------------
+// Provider / Plugin registry.
+// The model-agnostic substrate: every AI capability is a registered provider.
+// ---------------------------------------------------------------------------
+
+model Provider {
+  id          String   @id @default(cuid())
+  slug        String   @unique // "zai-llm" | "zai-image-gen" | "ollama" | ...
+  name        String
+  category    String   // "llm" | "image-gen" | "video" | "asr" | "tts" | "vlm" | "search"
+  capabilities String  @default("[]") // JSON: ["llm.chat", "llm.vision"]
+  description String?
+  enabled     Boolean  @default(true)
+  isDefault   Boolean  @default(false) // default provider per capability
+  config      String   @default("{}") // JSON
+  isBuiltin   Boolean  @default(true) // built-in vs community-installed
+  installedAt DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([category, enabled])
+}
+
+// ---------------------------------------------------------------------------
+// Export jobs (multi-platform)
+// ---------------------------------------------------------------------------
+
+model ExportJob {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  platform    String   // REEL | SHORTS | TIKTOK | SQUARE | LANDSCAPE
+  aspectRatio String   // "9:16" | "1:1" | "16:9"
+  durationSec Int
+  settings    String   @default("{}") // JSON
+  status      String   @default("COMPLETE") // QUEUED | RUNNING | COMPLETE | FAILED
+  outputPath  String?
+  createdAt   DateTime @default(now())
+
+  @@index([projectId])
+}

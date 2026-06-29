@@ -1,0 +1,29 @@
+{
+  "name": "SocialVibe AI Studio",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/shyim/devcontainers-features/bun:0": {}
+  },
+  "postCreateCommand": "bash setup.sh --no-run",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": {
+      "label": "SocialVibe AI Studio",
+      "onAutoForward": "openPreview"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "bradlc.vscode-tailwindcss",
+        "prisma.prisma",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode"
+      ]
+    }
+  },
+  "remoteEnv": {
+    "DATABASE_URL": "file:/workspaces/reel_app/db/custom.db"
+  }
+}

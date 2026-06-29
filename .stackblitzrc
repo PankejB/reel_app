@@ -1,0 +1,6 @@
+{
+  "name": "SocialVibe AI Studio",
+  "description": "Model-agnostic AI Creative Operating System",
+  "startScript": "setup:start",
+  "previewPath": "/"
+}
